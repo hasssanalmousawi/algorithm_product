@@ -1,0 +1,29 @@
+name: Daily Score Calculation
+
+on:
+  schedule:
+    # 1:00 صباحاً بتوقيت UTC ≈ 4:00 صباحاً بتوقيت العراق — وقت هدوء طبيعي
+    - cron: "0 1 * * *"
+  workflow_dispatch: {} # يسمح بتشغيل يدوي من تبويب Actions لأغراض الاختبار
+
+jobs:
+  calculate-scores:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm install
+        working-directory: ./score-cron
+
+      - name: Run score calculation
+        run: node calculate-scores.js
+        working-directory: ./score-cron
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}

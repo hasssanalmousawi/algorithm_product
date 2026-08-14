@@ -1,0 +1,13 @@
+{
+  "name": "murtah-score-cron",
+  "version": "1.0.0",
+  "private": true,
+  "description": "حساب score اليومي للمنتجات (decay + شراء متكرر متدرج) — v4",
+  "main": "calculate-scores.js",
+  "scripts": {
+    "start": "node calculate-scores.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.0.0"
+  }
+}
