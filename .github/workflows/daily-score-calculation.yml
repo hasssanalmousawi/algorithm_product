@@ -1,5 +1,4 @@
 name: Daily Score Calculation
-
 on:
   schedule:
     - cron: "0 1,9,17 * * *"  # 3 مرات باليوم: 1، 9، 17 بتوقيت UTC (~4، 12، 20 بتوقيت العراق)
@@ -11,18 +10,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-
       - name: Install dependencies
         run: npm install
-        working-directory: ./score-cron
-
       - name: Run score calculation
         run: node calculate-scores.js
-        working-directory: ./score-cron
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
