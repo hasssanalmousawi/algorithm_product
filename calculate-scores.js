@@ -60,6 +60,22 @@ async function setLastRunTimestamp(ts) {
   await db.doc(CONTROL_DOC_PATH).set({ lastRunAt: ts }, { merge: true });
 }
 
+// يحدد هل decay اليوم انسوى فعلاً — يمنع تطبيقه أكثر من مرة إذا صار
+// السكربت يشتغل عدة مرات باليوم الواحد (مثلاً كل 8 ساعات) لتقليل تأخير
+// وصول نقاط الشراء للفيد، بدون ما يسرّع الـdecay بالغلط فوق المعدل
+// المقرر بوثيقة v4 §6 (≈4.5% يومياً، مو أكثر).
+async function shouldApplyDecayToday() {
+  const doc = await db.doc(CONTROL_DOC_PATH).get();
+  const lastDecayDate = doc.exists ? doc.data().lastDecayDate : null;
+  const todayStr = new Date().toISOString().slice(0, 10); // YYYY-MM-DD بتوقيت UTC
+  return lastDecayDate !== todayStr;
+}
+
+async function markDecayAppliedToday() {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  await db.doc(CONTROL_DOC_PATH).set({ lastDecayDate: todayStr }, { merge: true });
+}
+
 // ---------- الخطوة 1: تطبيق الـ decay العام على كل المنتجات ----------
 
 async function applyDailyDecay() {
@@ -223,10 +239,16 @@ async function main() {
 
   const lastRun = await getLastRunTimestamp();
 
-  // نطبّق الـ decay أولاً (v4 §6: على المجموع التراكمي قبل إضافة نقاط اليوم)
-  await applyDailyDecay();
+  // نطبّق الـ decay مرة وحدة باليوم فقط، بغض النظر عن كم مرة يشتغل
+  // السكربت باليوم — وإلا يتضاعف الـdecay ويصير أسرع بكثير من v4 §6
+  if (await shouldApplyDecayToday()) {
+    await applyDailyDecay();
+    await markDecayAppliedToday();
+  } else {
+    console.log("الـ decay انطبّق أصلاً اليوم — تخطّي هذي الدورة له.");
+  }
 
-  // ثم نضيف نقاط الطلبات المسلَّمة الجديدة
+  // نقاط الطلبات المسلَّمة الجديدة تُضاف بكل تشغيل بغض النظر عن الـdecay
   const newLastRun = await processDeliveredOrders(lastRun);
 
   await setLastRunTimestamp(newLastRun);
